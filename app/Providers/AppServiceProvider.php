@@ -226,7 +226,6 @@ class AppServiceProvider extends ServiceProvider
                 Log::warning('Unable to apply SMTP settings from database configuration.', [
                     'component' => 'smtp_settings_bootstrap',
                     'exception' => $e::class,
-                    'message' => $e->getMessage(),
                 ]);
             }
         }

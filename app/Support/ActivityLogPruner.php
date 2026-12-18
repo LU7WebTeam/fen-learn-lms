@@ -9,29 +9,38 @@ use Spatie\Activitylog\Models\Activity;
 
 class ActivityLogPruner
 {
+    private const LEARNER_COURSE_RETENTION_DAYS = 180;
+
     public function pruneFromSettings(?int $overrideDays = null, ?bool $overrideArchive = null): array
     {
         $retentionDays = $overrideDays ?? (int) Setting::get('activity_log_retention_days', '180');
         $retentionUnit = (string) Setting::get('activity_log_retention_unit', 'days');
-        $archiveBeforePrune = $overrideArchive ?? (Setting::get('activity_log_archive_before_prune', '1') === '1');
+        $archiveBeforePrune = $overrideArchive ?? (Setting::get('activity_log_archive_before_prune', '0') === '1');
 
         if ($retentionDays < 1) {
             $retentionDays = 1;
         }
 
+        $now = Carbon::now();
         $cutoff = $retentionUnit === 'months'
-            ? Carbon::now()->subMonths($retentionDays)
-            : Carbon::now()->subDays($retentionDays);
+            ? $now->copy()->subMonths($retentionDays)
+            : $now->copy()->subDays($retentionDays);
+        $learnerCourseCutoff = $now->copy()->subDays(self::LEARNER_COURSE_RETENTION_DAYS);
 
-        $query = Activity::query()
+        $adminQuery = Activity::query()
             ->where('log_name', 'admin')
             ->where('created_at', '<', $cutoff);
+        $learnerCourseQuery = Activity::query()
+            ->where('log_name', 'learner_course')
+            ->where('created_at', '<', $learnerCourseCutoff);
 
-        $count = (clone $query)->count();
+        $adminCount = (clone $adminQuery)->count();
         $archivePath = null;
 
-        if ($count > 0 && $archiveBeforePrune) {
-            $rows = (clone $query)
+        // Learner activity is never copied into an archive. Archives are an
+        // additional data copy and need a separately approved retention policy.
+        if ($adminCount > 0 && $archiveBeforePrune) {
+            $rows = (clone $adminQuery)
                 ->orderBy('id')
                 ->get()
                 ->map(fn (Activity $activity) => [
@@ -58,12 +67,14 @@ class ActivityLogPruner
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         }
 
-        $deletedCount = $query->delete();
+        $deletedCount = $adminQuery->delete() + $learnerCourseQuery->delete();
 
         return [
             'retention_days' => $retentionDays,
             'retention_unit' => $retentionUnit,
             'cutoff' => $cutoff->toIso8601String(),
+            'learner_course_retention_days' => self::LEARNER_COURSE_RETENTION_DAYS,
+            'learner_course_cutoff' => $learnerCourseCutoff->toIso8601String(),
             'deleted_count' => $deletedCount,
             'archive_path' => $archivePath,
         ];

@@ -20,11 +20,11 @@ class ActivityLogsController extends Controller
     private const LOG_SETTINGS_DEFAULTS = [
         'activity_log_retention_days' => '180',
         'activity_log_retention_unit' => 'days',
-        'activity_log_archive_before_prune' => '1',
+        'activity_log_archive_before_prune' => '0',
         'activity_log_alert_enabled' => '0',
         'activity_log_alert_recipients' => '',
-        'activity_log_redaction_enabled' => '0',
-        'activity_log_redacted_keys' => 'email,password,token,remember_token,suspension_reason',
+        'activity_log_redaction_enabled' => '1',
+        'activity_log_redacted_keys' => 'email,student_email,name,student_name,phone,student_phone,birthdate,date_of_birth,address,ip,ip_address,password,token,remember_token,suspension_reason,reason',
         'editor_can_view_activity_logs' => '1',
         'editor_can_export_activity_logs' => '0',
     ];
@@ -47,9 +47,7 @@ class ActivityLogsController extends Controller
             ->withQueryString()
             ->through(function (Activity $activity) use ($redactionEnabled, $redactedKeys) {
                 $properties = $activity->properties?->toArray() ?? [];
-                $safeProperties = $redactionEnabled
-                    ? $this->redactArray($properties, $redactedKeys)
-                    : $properties;
+                $safeProperties = $this->redactArray($properties, $redactionEnabled ? $redactedKeys : []);
 
                 return [
                     'id' => $activity->id,
@@ -227,7 +225,7 @@ class ActivityLogsController extends Controller
             $flatKeys = [];
             foreach ($allActivities as $activity) {
                 $properties = $activity->properties?->toArray() ?? [];
-                $safe = $redactionEnabled ? $this->redactArray($properties, $redactedKeys) : $properties;
+                $safe = $this->redactArray($properties, $redactionEnabled ? $redactedKeys : []);
                 $flat = $this->flattenArray($safe);
                 foreach (array_keys($flat) as $key) {
                     $flatKeys[$key] = true;
@@ -421,7 +419,7 @@ class ActivityLogsController extends Controller
     private function mapActivityForExport(Activity $activity, bool $detailed = false, bool $redactionEnabled = false, array $redactedKeys = []): array
     {
         $properties = $activity->properties?->toArray() ?? [];
-        $safeProperties = $redactionEnabled ? $this->redactArray($properties, $redactedKeys) : $properties;
+        $safeProperties = $this->redactArray($properties, $redactionEnabled ? $redactedKeys : []);
         $updatedFields = $properties['updated_fields'] ?? [];
 
         $row = [
@@ -474,6 +472,16 @@ class ActivityLogsController extends Controller
 
     private function redactArray(array $data, array $redactedKeys): array
     {
+        // Always redact direct identifiers and free-text reasons from activity
+        // properties, even when optional, administrator-configured redaction is
+        // disabled. Log views and exports are separate copies of personal data.
+        $redactedKeys = array_values(array_unique(array_merge($redactedKeys, [
+            'email', 'student_email', 'name', 'student_name', 'phone',
+            'student_phone', 'birthdate', 'date_of_birth', 'address',
+            'ip', 'ip_address', 'password', 'token', 'remember_token',
+            'suspension_reason', 'reason',
+        ])));
+
         $redacted = [];
 
         foreach ($data as $key => $value) {

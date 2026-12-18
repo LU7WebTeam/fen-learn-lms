@@ -32,7 +32,7 @@ class TwoFactorAuthenticator
             SystemLogger::write('error', '2FA code send failed', [
                 'auth_flow' => '2fa_code_send_failed',
                 'user_id' => $user->id,
-                'reason' => $e->getMessage(),
+                'exception' => $e::class,
             ]);
 
             throw new \RuntimeException('Unable to send verification code email. Please check mail settings and try again.', 0, $e);
