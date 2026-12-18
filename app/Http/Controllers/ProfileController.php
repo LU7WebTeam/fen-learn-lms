@@ -10,7 +10,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -42,27 +41,6 @@ class ProfileController extends Controller
             'field_of_study',
             'organization',
         ])->all());
-
-        if ($request->hasFile('avatar_file')) {
-            if ($user->avatar) {
-                if (str_contains($user->avatar, '/storage/')) {
-                    Storage::disk('public')->delete(preg_replace('#^.*/storage/#', '', $user->avatar));
-                } elseif (filter_var($user->avatar, FILTER_VALIDATE_URL)) {
-                    Storage::disk('s3')->delete(ltrim(parse_url($user->avatar, PHP_URL_PATH) ?? '', '/'));
-                }
-            }
-            $path = $request->file('avatar_file')->store('avatars', 's3');
-            $user->avatar = Storage::disk('s3')->url($path);
-        } elseif ($request->boolean('avatar_clear')) {
-            if ($user->avatar) {
-                if (str_contains($user->avatar, '/storage/')) {
-                    Storage::disk('public')->delete(preg_replace('#^.*/storage/#', '', $user->avatar));
-                } elseif (filter_var($user->avatar, FILTER_VALIDATE_URL)) {
-                    Storage::disk('s3')->delete(ltrim(parse_url($user->avatar, PHP_URL_PATH) ?? '', '/'));
-                }
-            }
-            $user->avatar = null;
-        }
 
         $user->save();
 

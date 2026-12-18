@@ -116,7 +116,7 @@ class SettingsController extends Controller
         'seo_courses_description'    => '',
         'system_logging_enabled'     => '1',
         'system_log_level'           => 'info',
-        'system_log_retention_days'  => '180',
+        'system_log_retention_days'  => '30',
         'system_log_capture_context' => '1',
         'system_log_redaction_enabled' => '1',
         'system_log_redacted_keys'   => 'email,password,token,secret,authorization,cookie,set-cookie,api_key,api-key,captcha_secret_key,mail_password',
@@ -783,12 +783,9 @@ class SettingsController extends Controller
         } catch (\Throwable $e) {
             \Log::error('Test email failed for type: '.$type, [
                 'exception' => get_class($e),
-                'message' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
             ]);
             report($e);
-            return back()->with('error', 'Failed to send '.$type.' test email. Error: '.$e->getMessage());
+            return back()->with('error', 'Failed to send '.$type.' test email. Please verify the mail settings and try again.');
         }
     }
 

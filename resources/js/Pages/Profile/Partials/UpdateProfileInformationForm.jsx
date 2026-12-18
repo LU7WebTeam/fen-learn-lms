@@ -1,4 +1,3 @@
-import { useRef, useState } from 'react';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -6,7 +5,6 @@ import TextInput from '@/Components/TextInput';
 import SearchableSelect from '@/Components/SearchableSelect';
 import { Transition } from '@headlessui/react';
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { Camera, X } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import {
     ORGANIZATION_OTHER_VALUE,
@@ -70,8 +68,6 @@ export default function UpdateProfileInformation({
     const organizationSelectOccupations = page.profileOptions?.organizationSelectOccupations ?? ['student', 'academic'];
     const fieldOfStudyOptions = page.profileOptions?.fieldOfStudyOptions ?? [];
     const fieldOfStudySelectOccupations = page.profileOptions?.fieldOfStudySelectOccupations ?? ['student'];
-    const avatarInput = useRef(null);
-    const [previewUrl, setPreviewUrl] = useState(user.avatar || null);
     const t = useT();
     const initialOrganizationState = splitOrganizationValue(
         user.occupation ?? '',
@@ -140,19 +136,6 @@ export default function UpdateProfileInformation({
             field_of_study: nextFieldOfStudyState.field_of_study,
             field_of_study_other: nextFieldOfStudyState.field_of_study_other,
         }));
-    }
-
-    function handleAvatarChange(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        setData(prev => ({ ...prev, avatar_file: file, avatar_clear: false }));
-        setPreviewUrl(URL.createObjectURL(file));
-    }
-
-    function handleAvatarClear() {
-        setData(prev => ({ ...prev, avatar_file: null, avatar_clear: true }));
-        setPreviewUrl(null);
-        if (avatarInput.current) avatarInput.current.value = '';
     }
 
     const submit = (e) => {

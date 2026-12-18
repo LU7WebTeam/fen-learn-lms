@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\ActivityLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
@@ -10,6 +11,15 @@ use Tests\TestCase;
 class ActivityLogExportTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function migrateFreshUsing(): array
+    {
+        return [
+            '--realpath' => true,
+            '--path' => array_values(array_filter(glob(database_path('migrations/*.php')),
+                fn ($path) => ! str_contains($path, 'seed_initial_production_data'))),
+        ];
+    }
 
     public function test_admin_can_export_activity_logs_as_csv(): void
     {
@@ -36,6 +46,7 @@ class ActivityLogExportTest extends TestCase
         $response->assertOk();
         $response->assertHeader('content-type', 'text/csv; charset=UTF-8');
         $response->assertHeader('content-disposition');
+        $this->assertStringContainsString('no-store', $response->headers->get('cache-control'));
 
         $content = $response->streamedContent();
 
@@ -75,6 +86,7 @@ class ActivityLogExportTest extends TestCase
             ->get(route('admin.activity-logs.export-json'));
 
         $response->assertOk();
+        $this->assertStringContainsString('no-store', $response->headers->get('cache-control'));
         $response->assertJsonStructure([
             'exported_at',
             'filters',
@@ -249,5 +261,53 @@ class ActivityLogExportTest extends TestCase
 
         $this->assertStringContainsString('Updated user subject', $content);
         $this->assertStringNotContainsString('System maintenance note', $content);
+    }
+
+    public function test_sensitive_activity_properties_are_redacted_even_when_optional_redaction_is_disabled(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        \App\Models\Setting::set('activity_log_redaction_enabled', '0');
+
+        activity('admin')
+            ->causedBy($admin)
+            ->withProperties([
+                'student_email' => 'learner@example.com',
+                'student_name' => 'Learner Example',
+                'reason' => 'Sensitive free-text note',
+                'updated_fields' => ['status'],
+            ])
+            ->log('Updated learner record');
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.activity-logs.export-json', ['detailed' => 1]));
+
+        $response->assertOk();
+
+        $payload = $response->json('data.0.raw_properties_json');
+        $this->assertIsString($payload);
+        $properties = json_decode($payload, true);
+
+        $this->assertSame('[REDACTED]', $properties['student_email']);
+        $this->assertSame('[REDACTED]', $properties['student_name']);
+        $this->assertSame('[REDACTED]', $properties['reason']);
+        $this->assertSame(['status'], $properties['updated_fields']);
+    }
+
+    public function test_activity_logger_redacts_personal_properties_before_storing_them(): void
+    {
+        ActivityLogger::record('Suspended user', null, [
+            'student_email' => 'learner@example.com',
+            'student_name' => 'Learner Example',
+            'reason' => 'Contains a private detail',
+            'role' => 'learner',
+        ], 'updated');
+
+        $properties = Activity::query()->where('log_name', 'admin')->latest('id')->first()->properties->toArray();
+
+        $this->assertSame('[REDACTED]', $properties['student_email']);
+        $this->assertSame('[REDACTED]', $properties['student_name']);
+        $this->assertSame('[REDACTED]', $properties['reason']);
+        $this->assertSame('learner', $properties['role']);
     }
 }

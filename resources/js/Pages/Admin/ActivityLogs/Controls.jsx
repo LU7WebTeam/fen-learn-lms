@@ -10,10 +10,10 @@ export default function ActivityLogControls({ capabilities, logSettings }) {
     const [settingsForm, setSettingsForm] = useState({
         activity_log_retention_days: logSettings?.activity_log_retention_days ?? '180',
         activity_log_retention_unit: logSettings?.activity_log_retention_unit ?? 'days',
-        activity_log_archive_before_prune: logSettings?.activity_log_archive_before_prune ?? '1',
+        activity_log_archive_before_prune: logSettings?.activity_log_archive_before_prune ?? '0',
         activity_log_alert_enabled: logSettings?.activity_log_alert_enabled ?? '0',
         activity_log_alert_recipients: logSettings?.activity_log_alert_recipients ?? '',
-        activity_log_redaction_enabled: logSettings?.activity_log_redaction_enabled ?? '0',
+        activity_log_redaction_enabled: logSettings?.activity_log_redaction_enabled ?? '1',
         activity_log_redacted_keys: logSettings?.activity_log_redacted_keys ?? '',
         editor_can_view_activity_logs: logSettings?.editor_can_view_activity_logs ?? '1',
         editor_can_export_activity_logs: logSettings?.editor_can_export_activity_logs ?? '0',

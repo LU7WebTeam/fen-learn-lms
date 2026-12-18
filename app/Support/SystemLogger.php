@@ -53,13 +53,12 @@ class SystemLogger
 
             $context = array_merge($context, [
                 'request_id' => $context['request_id'] ?? $requestId,
-                'request_path' => $request->path(),
                 'request_method' => $request->method(),
-                'request_ip' => $request->ip(),
                 'route_name' => optional($request->route())->getName(),
-                'user_id' => optional($request->user())->id,
             ]);
         }
+
+        $context = self::removePersonalContext($context);
 
         Log::build([
             'driver' => 'daily',
@@ -68,5 +67,32 @@ class SystemLogger
             'days' => $retentionDays,
             'replace_placeholders' => true,
         ])->log($level, $message, $context);
+    }
+
+    private static function removePersonalContext(array $context): array
+    {
+        $sensitiveKeyParts = [
+            'email', 'name', 'user_id', 'student_id', 'birthdate',
+            'request_ip', 'ip_address', 'request_path', 'password',
+            'token', 'secret', 'cookie', 'authorization', 'avatar',
+            'address',
+        ];
+
+        $safe = [];
+        foreach ($context as $key => $value) {
+            $normalizedKey = strtolower((string) $key);
+            $isSensitive = collect($sensitiveKeyParts)
+                ->contains(fn (string $part) => str_contains($normalizedKey, $part));
+
+            if ($isSensitive) {
+                continue;
+            }
+
+            $safe[$key] = is_array($value)
+                ? self::removePersonalContext($value)
+                : $value;
+        }
+
+        return $safe;
     }
 }

@@ -25,3 +25,6 @@ Artisan::command('activity-logs:prune {--days=} {--archive=}', function (Activit
 })->purpose('Prune old admin activity logs using retention settings');
 
 Schedule::command('activity-logs:prune')->dailyAt('02:15');
+// Failed job records contain serialized payloads and stack traces. Keep only
+// the most recent 30 days while preserving the admin retry window.
+Schedule::command('queue:prune-failed --hours=720')->dailyAt('02:45');

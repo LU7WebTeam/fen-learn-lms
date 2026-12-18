@@ -16,6 +16,7 @@ class ActivityLogger
         ?string $event = null,
         string $logName = 'admin',
     ): void {
+        $safeProperties = self::redactPersonalProperties($properties);
         $logger = activity($logName);
 
         if (auth()->check()) {
@@ -26,8 +27,8 @@ class ActivityLogger
             $logger->performedOn($subject);
         }
 
-        if (! empty($properties)) {
-            $logger->withProperties($properties);
+        if (! empty($safeProperties)) {
+            $logger->withProperties($safeProperties);
         }
 
         if ($event) {
@@ -37,7 +38,7 @@ class ActivityLogger
         /** @var Activity $entry */
         $entry = $logger->log($description);
 
-        self::sendHighRiskAlertIfNeeded($entry, $description, $event, $properties, $subject);
+        self::sendHighRiskAlertIfNeeded($entry, $description, $event, $safeProperties, $subject);
     }
 
     public static function changedFields(array $before, array $after): array
@@ -91,13 +92,11 @@ class ActivityLogger
             '',
             'Description: '.$description,
             'Event: '.($event ?? $entry->event ?? 'N/A'),
-            'Actor: '.($actor?->name ?? 'System'),
-            'Actor email: '.($actor?->email ?? 'N/A'),
+            'Actor ID: '.($actor?->id ?? 'System'),
             'Subject: '.$subjectType.' #'.($subjectId ?? 'N/A'),
             'Time: '.now()->toDateTimeString(),
             '',
-            'Properties:',
-            json_encode($properties, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+            'Personal details are omitted from email alerts. Review the activity log in the app for authorized details.',
         ];
 
         try {
@@ -128,5 +127,30 @@ class ActivityLogger
         }
 
         return in_array($eventLower, ['deleted', 'destroyed'], true) && $subjectType === 'user';
+    }
+
+    private static function redactPersonalProperties(array $properties): array
+    {
+        $sensitiveKeys = [
+            'email', 'student_email', 'user_email', 'name', 'student_name',
+            'phone', 'student_phone', 'birthdate', 'date_of_birth',
+            'address', 'ip', 'ip_address', 'password', 'token',
+            'remember_token', 'suspension_reason', 'reason',
+        ];
+
+        $safe = [];
+        foreach ($properties as $key => $value) {
+            $normalizedKey = strtolower((string) $key);
+            if (in_array($normalizedKey, $sensitiveKeys, true)) {
+                $safe[$key] = '[REDACTED]';
+                continue;
+            }
+
+            $safe[$key] = is_array($value)
+                ? self::redactPersonalProperties($value)
+                : $value;
+        }
+
+        return $safe;
     }
 }

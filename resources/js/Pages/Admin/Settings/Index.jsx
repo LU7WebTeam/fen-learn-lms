@@ -704,7 +704,7 @@ function SeoTab({ settings, onSave, processing }) {
 function LoggingTab({ settings, onSave, processing }) {
     const [enabled, setEnabled] = useState(settings.system_logging_enabled !== '0');
     const [level, setLevel] = useState(settings.system_log_level || 'info');
-    const [retentionDays, setRetentionDays] = useState(settings.system_log_retention_days || '180');
+    const [retentionDays, setRetentionDays] = useState(settings.system_log_retention_days || '30');
     const [captureContext, setCaptureContext] = useState(settings.system_log_capture_context !== '0');
     const [redactionEnabled, setRedactionEnabled] = useState(settings.system_log_redaction_enabled !== '0');
     const [redactedKeys, setRedactedKeys] = useState(

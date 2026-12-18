@@ -20,9 +20,7 @@ class SystemLogReader
             foreach ($lines as $line) {
                 $entry = $this->parseLine($line, basename($filePath));
                 if ($entry) {
-                    if ($redactionEnabled) {
-                        $entry = $this->applyRedaction($entry, $redactedKeys);
-                    }
+                    $entry = $this->applyRedaction($entry, $redactionEnabled ? $redactedKeys : []);
 
                     $entries->push($entry);
                 }
@@ -157,6 +155,13 @@ class SystemLogReader
 
     private function applyRedaction(array $entry, array $redactedKeys): array
     {
+        $redactedKeys = array_values(array_unique(array_merge($redactedKeys, [
+            'email', 'email_hash', 'name', 'student_name', 'user_id',
+            'registered_user_id', 'student_id', 'birthdate', 'request_ip',
+            'ip_address', 'request_path', 'password', 'token', 'secret',
+            'cookie', 'authorization', 'avatar', 'address', 'reason',
+        ])));
+
         $redactedContext = $this->redactArray((array) ($entry['context'] ?? []), $redactedKeys);
 
         $entry['context'] = $redactedContext;
@@ -167,7 +172,7 @@ class SystemLogReader
         $entry['request_method'] = $redactedContext['request_method'] ?? $entry['request_method'] ?? null;
         $entry['request_ip'] = $redactedContext['request_ip'] ?? $entry['request_ip'] ?? null;
 
-        // Prevent exposing unredacted payload through fallback/raw content.
+        // Never return a raw log line; it can contain fields outside the parser.
         $entry['raw_line'] = null;
 
         return $entry;
